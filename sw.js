@@ -5,7 +5,7 @@
    - Cache-first for CDN assets, stale-while-revalidate for app
    ============================================================ */
 
-const CACHE = 'apex-v146';
+const CACHE = 'apex-v147';
 
 const ASSETS = [
   './',
