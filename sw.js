@@ -5,7 +5,7 @@
    - Cache-first for CDN assets, stale-while-revalidate for app
    ============================================================ */
 
-const CACHE = 'apex-v150';
+const CACHE = 'apex-v151';
 
 const ASSETS = [
   "./",
@@ -80,7 +80,7 @@ async function refreshApexWidgets() {
     };
     await self.widgets.updateByTag(WIDGET_TAG, {
       template: WIDGET_TEMPLATE_URL,
-      data: data
+      data: JSON.stringify(data)
     });
   } catch(e) { /* widget not installed or API unavailable */ }
 }
