@@ -49,6 +49,35 @@
       "purpose": "maskable"
     }
   ],
+  "widgets": [
+    {
+      "name": "Apex — Today",
+      "short_name": "Apex Today",
+      "description": "Today's priority topic, exam countdown, due count and streak.",
+      "tag": "apex-today",
+      "template": "widgets/today-template.json",
+      "ms_ac_template": "widgets/today-template.json",
+      "data": "widgets/today-data.json",
+      "type": "application/json",
+      "auth": false,
+      "update": 3600,
+      "multiple": false,
+      "screenshots": [
+        {
+          "src": "widgets/screenshot.png",
+          "sizes": "600x400",
+          "label": "Apex Today widget — topic, due, streak, days left"
+        }
+      ],
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
   "shortcuts": [
     {
       "name": "Reviews",

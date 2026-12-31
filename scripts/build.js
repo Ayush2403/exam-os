@@ -44,7 +44,8 @@ const files = [
   'apex-audit-patch.js',
   'apex-ultimate-fix.js',
   'apex-syllabus-sprint.js',
-  'apex-quicklog-fragment-fix.js'
+  'apex-quicklog-fragment-fix.js',
+  'apex-widget-snapshot.js'
 ];
 
 let code = '/* APEX BUNDLE v31 (clean build) */\n\n';
