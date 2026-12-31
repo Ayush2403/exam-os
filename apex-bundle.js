@@ -1484,6 +1484,7 @@
   ];
 
   function ensureExams() {
+  if (typeof S === 'undefined' || !S) return;
     if (!S.tax) S.tax = {};
     if (!Array.isArray(S.tax.exams)) S.tax.exams = [];
     ALL_EXAMS.forEach(function(ex) {
@@ -6851,10 +6852,79 @@ function confirmDelete(id){
     }
   }
 
+
+  function buildTauriWidgetConfig(snap) {
+    var topic = snap.topic || 'Open Apex';
+    var subject = snap.subjectLine || '';
+    var due = snap.dueCount || '0';
+    var streak = snap.streak || '0';
+    var days = snap.daysLeftBadge || '';
+    var exam = snap.activeExam || 'APEX';
+
+    var base = [
+      { type: 'text', content: 'APEX · ' + exam, textStyle: 'caption', fontWeight: 'bold', color: '#C4B5FD' },
+      { type: 'text', content: topic, textStyle: 'title3', fontWeight: 'bold', color: 'label', lineLimit: 2 },
+      { type: 'text', content: subject, textStyle: 'footnote', color: 'secondaryLabel', lineLimit: 1 }
+    ];
+    var stats = [
+      { type: 'hstack', spacing: 10, children: [
+        { type: 'vstack', spacing: 2, children: [
+          { type: 'text', content: 'DUE', textStyle: 'caption2', color: 'secondaryLabel' },
+          { type: 'text', content: due, textStyle: 'title3', fontWeight: 'bold', color: 'label' }
+        ]},
+        { type: 'vstack', spacing: 2, children: [
+          { type: 'text', content: 'STREAK', textStyle: 'caption2', color: 'secondaryLabel' },
+          { type: 'text', content: streak, textStyle: 'title3', fontWeight: 'bold', color: 'label' }
+        ]},
+        { type: 'vstack', spacing: 2, children: [
+          { type: 'text', content: 'LEFT', textStyle: 'caption2', color: 'secondaryLabel' },
+          { type: 'text', content: days, textStyle: 'title3', fontWeight: 'bold', color: 'label' }
+        ]}
+      ]}
+    ];
+
+    function box(children) {
+      return {
+        type: 'vstack', padding: 14, spacing: 6, cornerRadius: 16,
+        background: { light: '#F5F3FF', dark: '#0B1020' },
+        children: children
+      };
+    }
+
+    return {
+      small: box(base.concat(stats)),
+      medium: box([{ type: 'hstack', spacing: 10, children: [
+        { type: 'vstack', spacing: 4, children: base },
+        { type: 'vstack', spacing: 4, children: stats }
+      ]}]),
+      large: box([{ type: 'hstack', spacing: 14, children: [
+        { type: 'vstack', spacing: 6, children: base },
+        { type: 'vstack', spacing: 6, children: stats }
+      ]}])
+    };
+  }
+
+  async function pushTauriWidget(snap) {
+    try {
+      if (!window.__TAURI__ || !window.__TAURI__.core) return;
+      var config = buildTauriWidgetConfig(snap);
+      await window.__TAURI__.core.invoke('plugin:widgets|set_widget_config', {
+        config: config,
+        group: 'group.com.apex.examos',
+        widgetId: 'default'
+      });
+    } catch(e) {
+      console.warn('[apex-widget] tauri push failed', e);
+    }
+  }
+
   async function refresh() {
     var snap = computeSnapshot();
     if (!snap) return;
     await writeSnapshot(snap);
+    if (window.__TAURI__ && window.__TAURI__.core) {
+      await pushTauriWidget(snap);
+    }
     try {
       if (navigator.serviceWorker && navigator.serviceWorker.controller) {
         navigator.serviceWorker.controller.postMessage({ type: 'apex-widget-refresh' });

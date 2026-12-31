@@ -33,6 +33,7 @@
   ];
 
   function ensureExams() {
+  if (typeof S === 'undefined' || !S) return;
     if (!S.tax) S.tax = {};
     if (!Array.isArray(S.tax.exams)) S.tax.exams = [];
     ALL_EXAMS.forEach(function(ex) {
