@@ -19,7 +19,14 @@
 
   // ---- API helpers ----
   async function apiGet(roomId) {
-    const base = location.protocol === "file:" ? "https://exam-os.pages.dev" : "";
+    const base = (function(){
+    try {
+      if (location.protocol === "file:" || location.protocol === "tauri:") return "https://exam-os.pages.dev";
+      if (location.hostname === "tauri.localhost") return "https://exam-os.pages.dev";
+      if (window.__TAURI__) return "https://exam-os.pages.dev";
+    } catch(e) {}
+    return "";
+  })();
     const r = await fetch(base + "/api/sync/" + encodeURIComponent(roomId), { cache: "no-store" });
     if (r.status === 404) return null;
     if (!r.ok) throw new Error("HTTP " + r.status);
@@ -27,7 +34,14 @@
   }
 
   async function apiGetSince(roomId, since) {
-    const base = location.protocol === "file:" ? "https://exam-os.pages.dev" : "";
+    const base = (function(){
+    try {
+      if (location.protocol === "file:" || location.protocol === "tauri:") return "https://exam-os.pages.dev";
+      if (location.hostname === "tauri.localhost") return "https://exam-os.pages.dev";
+      if (window.__TAURI__) return "https://exam-os.pages.dev";
+    } catch(e) {}
+    return "";
+  })();
     const url = base + "/api/sync/" + encodeURIComponent(roomId) + "?since=" + (since || 0);
     const r = await fetch(url, { cache: "no-store" });
     if (r.status === 404) return null;
@@ -35,7 +49,14 @@
     return await r.json();
   }
   async function apiPut(roomId, salt, blob) {
-    const base = location.protocol === "file:" ? "https://exam-os.pages.dev" : "";
+    const base = (function(){
+    try {
+      if (location.protocol === "file:" || location.protocol === "tauri:") return "https://exam-os.pages.dev";
+      if (location.hostname === "tauri.localhost") return "https://exam-os.pages.dev";
+      if (window.__TAURI__) return "https://exam-os.pages.dev";
+    } catch(e) {}
+    return "";
+  })();
     const r = await fetch(base + "/api/sync/" + encodeURIComponent(roomId), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -49,7 +70,14 @@
     return await r.json();
   }
   async function apiDelete(roomId) {
-    const base = location.protocol === "file:" ? "https://exam-os.pages.dev" : "";
+    const base = (function(){
+    try {
+      if (location.protocol === "file:" || location.protocol === "tauri:") return "https://exam-os.pages.dev";
+      if (location.hostname === "tauri.localhost") return "https://exam-os.pages.dev";
+      if (window.__TAURI__) return "https://exam-os.pages.dev";
+    } catch(e) {}
+    return "";
+  })();
     try {
       const r = await fetch(base + "/api/sync/" + encodeURIComponent(roomId), { method: "DELETE" });
       return r.ok;

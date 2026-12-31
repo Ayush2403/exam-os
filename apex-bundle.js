@@ -471,7 +471,14 @@
 
   // ---- API helpers ----
   async function apiGet(roomId) {
-    const base = location.protocol === "file:" ? "https://exam-os.pages.dev" : "";
+    const base = (function(){
+    try {
+      if (location.protocol === "file:" || location.protocol === "tauri:") return "https://exam-os.pages.dev";
+      if (location.hostname === "tauri.localhost") return "https://exam-os.pages.dev";
+      if (window.__TAURI__) return "https://exam-os.pages.dev";
+    } catch(e) {}
+    return "";
+  })();
     const r = await fetch(base + "/api/sync/" + encodeURIComponent(roomId), { cache: "no-store" });
     if (r.status === 404) return null;
     if (!r.ok) throw new Error("HTTP " + r.status);
@@ -479,7 +486,14 @@
   }
 
   async function apiGetSince(roomId, since) {
-    const base = location.protocol === "file:" ? "https://exam-os.pages.dev" : "";
+    const base = (function(){
+    try {
+      if (location.protocol === "file:" || location.protocol === "tauri:") return "https://exam-os.pages.dev";
+      if (location.hostname === "tauri.localhost") return "https://exam-os.pages.dev";
+      if (window.__TAURI__) return "https://exam-os.pages.dev";
+    } catch(e) {}
+    return "";
+  })();
     const url = base + "/api/sync/" + encodeURIComponent(roomId) + "?since=" + (since || 0);
     const r = await fetch(url, { cache: "no-store" });
     if (r.status === 404) return null;
@@ -487,7 +501,14 @@
     return await r.json();
   }
   async function apiPut(roomId, salt, blob) {
-    const base = location.protocol === "file:" ? "https://exam-os.pages.dev" : "";
+    const base = (function(){
+    try {
+      if (location.protocol === "file:" || location.protocol === "tauri:") return "https://exam-os.pages.dev";
+      if (location.hostname === "tauri.localhost") return "https://exam-os.pages.dev";
+      if (window.__TAURI__) return "https://exam-os.pages.dev";
+    } catch(e) {}
+    return "";
+  })();
     const r = await fetch(base + "/api/sync/" + encodeURIComponent(roomId), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -501,7 +522,14 @@
     return await r.json();
   }
   async function apiDelete(roomId) {
-    const base = location.protocol === "file:" ? "https://exam-os.pages.dev" : "";
+    const base = (function(){
+    try {
+      if (location.protocol === "file:" || location.protocol === "tauri:") return "https://exam-os.pages.dev";
+      if (location.hostname === "tauri.localhost") return "https://exam-os.pages.dev";
+      if (window.__TAURI__) return "https://exam-os.pages.dev";
+    } catch(e) {}
+    return "";
+  })();
     try {
       const r = await fetch(base + "/api/sync/" + encodeURIComponent(roomId), { method: "DELETE" });
       return r.ok;
@@ -990,6 +1018,214 @@
             sessionStorage.removeItem("apex-sync-pass");
         }
     }, 1000);
+})();
+
+
+// ── FILE: apex-widget-snapshot.js ──
+/* APEX WIDGET SNAPSHOT v2 */
+(function(){
+  'use strict';
+  if (window._apexWidgetSnapshot) return;
+  window._apexWidgetSnapshot = true;
+
+  var DB_NAME = 'apex-widget';
+  var DB_STORE = 'snapshot';
+  var DB_KEY = 'today';
+  var GROUP_ID = 'group.com.apex.examos';
+  var WIDGET_ID = 'default';
+
+  function openDb() {
+    return new Promise(function(resolve, reject){
+      var req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = function(){
+        var db = req.result;
+        if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE);
+      };
+      req.onsuccess = function(){ resolve(req.result); };
+      req.onerror = function(){ reject(req.error); };
+    });
+  }
+
+  async function writeSnapshot(snapshot) {
+    try {
+      var db = await openDb();
+      await new Promise(function(resolve, reject){
+        var tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).put(snapshot, DB_KEY);
+        tx.oncomplete = function(){ resolve(); };
+        tx.onerror = function(){ reject(tx.error); };
+      });
+      db.close();
+    } catch(e) {}
+  }
+
+  function computeSnapshot() {
+    var fallback = {
+      updatedAt: new Date().toISOString(),
+      activeExam: 'APEX',
+      topic: 'Open Apex',
+      subjectLine: 'no topics yet',
+      dueCount: '0',
+      streak: '0',
+      daysLeft: null,
+      daysLeftBadge: ''
+    };
+    try {
+      if (typeof S === 'undefined' || !S) return fallback;
+
+      var activeExam = (S.settings && S.settings.activeExam) || 'CGL';
+      var daysLeft = null;
+      var targets = (S.settings && Array.isArray(S.settings.exams)) ? S.settings.exams : [];
+      if (typeof diffD === 'function' && typeof todayISO === 'function') {
+        var future = targets.filter(function(x){
+          return x && x.date && diffD(x.date, todayISO()) >= 0;
+        });
+        if (future.length) {
+          future.sort(function(a,b){ return diffD(a.date, todayISO()) - diffD(b.date, todayISO()); });
+          daysLeft = diffD(future[0].date, todayISO());
+        }
+      }
+
+      var today = null;
+      var syl = Array.isArray(S.syllabus) ? S.syllabus : [];
+      if (syl.length && typeof window.computeTopicPriority === 'function') {
+        var ranked = syl.map(function(t){
+          return { t: t, p: window.computeTopicPriority(t, activeExam) || 0 };
+        }).filter(function(x){ return x.t && x.t.topic; })
+          .sort(function(a,b){ return b.p - a.p; });
+        if (ranked.length) today = ranked[0].t;
+      }
+
+      var dueCount = 0;
+      var todayStr = (typeof todayISO === 'function') ? todayISO() : new Date().toISOString().slice(0,10);
+      var sessions = Array.isArray(S.sessions) ? S.sessions : [];
+      sessions.forEach(function(s){
+        if (s && s.nextReview && s.nextReview <= todayStr) dueCount++;
+      });
+
+      var streak = 0;
+      if (typeof window.streakCount === 'function') {
+        try { streak = window.streakCount() || 0; } catch(e){}
+      }
+
+      var subjectLine = today ? ((today.subject || '') + (today.status ? ' · ' + today.status : '')) : 'no topics yet';
+      var daysLeftBadge = daysLeft != null ? (daysLeft === 0 ? 'today' : daysLeft + 'd left') : '';
+
+      return {
+        updatedAt: new Date().toISOString(),
+        activeExam: activeExam,
+        topic: today ? today.topic : 'Open Apex',
+        subjectLine: subjectLine,
+        dueCount: String(dueCount),
+        streak: String(streak),
+        daysLeft: daysLeft,
+        daysLeftBadge: daysLeftBadge
+      };
+    } catch(e) {
+      return fallback;
+    }
+  }
+
+  function buildTauriWidgetConfig(snap) {
+    var topic = snap.topic || 'Open Apex';
+    var subject = snap.subjectLine || 'no topics yet';
+    var due = snap.dueCount || '0';
+    var streak = snap.streak || '0';
+    var days = snap.daysLeftBadge || '';
+    var exam = snap.activeExam || 'APEX';
+    var stats = 'DUE ' + due + '  |  STREAK ' + streak + (days ? '  |  ' + days.toUpperCase() : '');
+    var title = 'APEX - ' + exam;
+
+    return {
+      small: {
+        type: 'vstack', padding: 14, spacing: 6, background: '#0D111B',
+        children: [
+          { type: 'text', content: title, fontSize: 11, fontWeight: 'bold', color: '#C4B5FD' },
+          { type: 'text', content: topic, fontSize: 17, fontWeight: 'bold', color: '#F5F7FB' },
+          { type: 'text', content: subject, fontSize: 11, color: '#A8B2C7' },
+          { type: 'text', content: stats, fontSize: 10, fontWeight: 'bold', color: '#7DD3FC' }
+        ]
+      },
+      medium: {
+        type: 'vstack', padding: 16, spacing: 8, background: '#0D111B',
+        children: [
+          { type: 'text', content: title, fontSize: 12, fontWeight: 'bold', color: '#C4B5FD' },
+          { type: 'text', content: topic, fontSize: 20, fontWeight: 'bold', color: '#F5F7FB' },
+          { type: 'text', content: subject, fontSize: 12, color: '#A8B2C7' },
+          { type: 'text', content: stats, fontSize: 11, fontWeight: 'bold', color: '#7DD3FC' }
+        ]
+      },
+      large: {
+        type: 'vstack', padding: 18, spacing: 10, background: '#0D111B',
+        children: [
+          { type: 'text', content: title, fontSize: 13, fontWeight: 'bold', color: '#C4B5FD' },
+          { type: 'text', content: topic, fontSize: 24, fontWeight: 'bold', color: '#F5F7FB' },
+          { type: 'text', content: subject, fontSize: 13, color: '#A8B2C7' },
+          { type: 'text', content: stats, fontSize: 12, fontWeight: 'bold', color: '#7DD3FC' }
+        ]
+      }
+    };
+  }
+
+  async function pushTauriWidget(snap) {
+    try {
+      if (!window.__TAURI__ || !window.__TAURI__.core) return;
+      var config = buildTauriWidgetConfig(snap);
+      console.log('[apex-widget] pushing config to Tauri', snap);
+      await window.__TAURI__.core.invoke('plugin:widgets|set_widget_config', {
+        config: config,
+        group: GROUP_ID,
+        widgetId: WIDGET_ID
+      });
+      try {
+        await window.__TAURI__.core.invoke('plugin:widgets|reload_all_timelines');
+      } catch(e2) {}
+    } catch(e) {
+      console.error('[apex-widget] tauri push failed', e);
+    }
+  }
+
+  async function refresh() {
+    var snap = computeSnapshot();
+    await writeSnapshot(snap);
+    await pushTauriWidget(snap);
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'apex-widget-refresh' });
+      }
+    } catch(e){}
+  }
+
+  window.apexWidgetSnapshot = {
+    refresh: refresh,
+    compute: computeSnapshot,
+    buildTauriWidgetConfig: buildTauriWidgetConfig,
+    debouncedRefresh: function(){
+      if (window._apexWdgT) clearTimeout(window._apexWdgT);
+      window._apexWdgT = setTimeout(function(){ window._apexWdgT = null; refresh(); }, 1000);
+    }
+  };
+
+  setTimeout(refresh, 500);
+  setTimeout(refresh, 1500);
+  setTimeout(refresh, 4000);
+  setTimeout(refresh, 8000);
+
+  document.addEventListener('visibilitychange', function(){
+    if (!document.hidden) refresh();
+  });
+
+  (function hookRerender(){
+    if (typeof window.rerender !== 'function') { setTimeout(hookRerender, 300); return; }
+    if (window._apexRerenderWidgetHooked) return;
+    window._apexRerenderWidgetHooked = true;
+    var orig = window.rerender;
+    window.rerender = function(){
+      var r = orig.apply(this, arguments);
+      window.apexWidgetSnapshot.debouncedRefresh();
+      return r;
+    };
+  })();
 })();
 
 
@@ -1484,6 +1720,7 @@
   ];
 
   function ensureExams() {
+    if (typeof S === 'undefined' || !S) return;
   if (typeof S === 'undefined' || !S) return;
     if (!S.tax) S.tax = {};
     if (!Array.isArray(S.tax.exams)) S.tax.exams = [];
@@ -1498,6 +1735,9 @@
   //    get it copied into examConfig for each tagged exam.
   // ============================================================
   function migrateTopics() {
+  if (typeof S === 'undefined' || !S || !Array.isArray(S.syllabus)) return 0;
+    if (typeof S === 'undefined' || !S || !Array.isArray(S.syllabus)) return 0;
+    if (typeof S === 'undefined' || !S || !Array.isArray(S.syllabus)) return 0;
     var migrated = 0;
     S.syllabus.forEach(function(t) {
       if (t.examConfig && typeof t.examConfig === "object") return;
@@ -1521,6 +1761,7 @@
   // 3. Ensure activeExam is set
   // ============================================================
   function ensureActiveExam() {
+    if (typeof S === 'undefined' || !S || !S.settings) return;
     if (!S.settings) S.settings = {};
     var current = S.settings.activeExam;
 
@@ -1546,10 +1787,12 @@
   }
 
   function getActiveExam() {
-    return (S.settings && S.settings.activeExam) || "CGL";
+    if (typeof S === 'undefined' || !S || !S.settings) return "CGL";
+    return S.settings.activeExam || "CGL";
   }
 
   function setActiveExam(exam) {
+    if (typeof S === 'undefined' || !S) return;
     if (typeof window.setActiveExam === 'function' && window.setActiveExam !== setActiveExam) {
       return window.setActiveExam(exam);
     }
@@ -1880,6 +2123,7 @@
   // 11. Main refresh loop
   // ============================================================
   function refresh() {
+    if (typeof S === 'undefined' || !S || !S.settings) return;
     hideLegacy();
     updateExamBar();
     syncToolbarExamSelect();
@@ -1895,12 +2139,19 @@
   // ============================================================
   // 12. Run everything on load
   // ============================================================
-  ensureExams();
-  var migratedCount = migrateTopics();
-  ensureActiveExam();
-  if (migratedCount > 0) {
-    try { store.set(KEY, JSON.stringify(S)); } catch(e) {}
-  }
+  var migratedCount = 0;
+  (function initExamConfig(){
+    if (typeof S === 'undefined' || !S || !S.settings) {
+      setTimeout(initExamConfig, 150);
+      return;
+    }
+    ensureExams();
+    migratedCount = migrateTopics();
+    ensureActiveExam();
+    if (migratedCount > 0) {
+      try { store.set(KEY, JSON.stringify(S)); } catch(e) {}
+    }
+  })();
 
   // Watch view + modal
   var view = document.getElementById("view");
@@ -1931,7 +2182,7 @@
   'use strict';
 
   var POPULATE_VERSION = 1;
-  if (S.settings && S.settings._examConfigVersion >= POPULATE_VERSION) return;
+  if (typeof S !== 'undefined' && S && S.settings && S.settings._examConfigVersion >= POPULATE_VERSION) return;
 
   // Which exams test which subjects
   var SUBJECT_EXAM_MAP = {
@@ -1972,6 +2223,8 @@
   }
 
   function populate() {
+    if (typeof S === 'undefined' || !S || !S.settings || !Array.isArray(S.syllabus)) { setTimeout(populate, 200); return; }
+    if (typeof S === 'undefined' || !S || !S.settings || !Array.isArray(S.syllabus)) { setTimeout(populate, 200); return; }
     var getW = window.getTopicWeightage;
     if (typeof getW !== "function") {
       console.log("[apex-populate] weightage fn not loaded yet, retrying in 500ms");
@@ -2061,7 +2314,7 @@
 (function(){
   'use strict';
   var FORCE_VERSION = 2;
-  if (S.settings && S.settings._examConfigForceVersion >= FORCE_VERSION) return;
+  if (typeof S !== 'undefined' && S && S.settings && S.settings._examConfigForceVersion >= FORCE_VERSION) return;
 
   var SUBJECT_EXAM_MAP = {
     "maths": ["CGL","CHSL","IB ACIO","RBI GRADE B","RBI GRADE A","RBI ASSISTANT","NABARD GRADE A","SBI PO","SBI CLERK","IBPS PO","IBPS CLERK","RRB PO","RRB CLERK"],
@@ -2099,6 +2352,8 @@
   }
 
   function forcePopulate() {
+    if (typeof S === 'undefined' || !S || !S.settings || !Array.isArray(S.syllabus)) { setTimeout(forcePopulate, 200); return; }
+    if (typeof S === 'undefined' || !S || !S.settings || !Array.isArray(S.syllabus)) { setTimeout(forcePopulate, 200); return; }
     var getW = window.getTopicWeightage;
     if (typeof getW !== "function") {
       setTimeout(forcePopulate, 400);
@@ -2177,10 +2432,11 @@
 (function(){
   'use strict';
   var FINAL_VERSION = 3;
-  if (S.settings && S.settings._examConfigFinalVersion >= FINAL_VERSION) return;
+  if (typeof S !== 'undefined' && S && S.settings && S.settings._examConfigFinalVersion >= FINAL_VERSION) return;
 
   // ---- 1. Persist + clear legacy fields ----
   function cleanLegacy() {
+    if (typeof S === 'undefined' || !S || !S.settings || !Array.isArray(S.syllabus)) return;
     var cleared = 0;
     S.syllabus.forEach(function(t) {
       if (t.priority !== undefined && t.priority !== "") {
@@ -2213,6 +2469,7 @@
 
   // ---- 3. Set default activeExam if unset ----
   function ensureActive() {
+    if (typeof S === 'undefined' || !S || !S.settings) return;
     var cur = S.settings.activeExam;
     if (cur && String(cur).toLowerCase() !== "all" && String(cur).toLowerCase() !== "all exams") return;
     var targets = Array.isArray(S.settings.exams) ? S.settings.exams : [];
@@ -2230,9 +2487,15 @@
     try { store.set(KEY, JSON.stringify(S)); } catch(e) {}
   }
 
-  cleanLegacy();
-  injectStyle();
-  ensureActive();
+  (function runFinalInit(){
+    if (typeof S === 'undefined' || !S || !S.settings || !Array.isArray(S.syllabus)) {
+      setTimeout(runFinalInit, 200);
+      return;
+    }
+    cleanLegacy();
+    injectStyle();
+    ensureActive();
+  })();
 
   setTimeout(function() {
     if (typeof window.apexConfigRefresh === "function") window.apexConfigRefresh();
@@ -6735,231 +6998,3 @@ function confirmDelete(id){
 
   console.log('[apex-quicklog-frag] installed');
 })();
-
-// ── FILE: apex-widget-snapshot.js ──
-/* ============================================================
-   APEX WIDGET SNAPSHOT
-   Writes a small privacy-safe snapshot to IndexedDB for the
-   service worker. No notes, no links, no personal data.
-   ============================================================ */
-(function(){
-  'use strict';
-  if (window._apexWidgetSnapshot) return;
-  window._apexWidgetSnapshot = true;
-
-  var DB_NAME = 'apex-widget';
-  var DB_STORE = 'snapshot';
-  var DB_KEY = 'today';
-
-  function openDb() {
-    return new Promise(function(resolve, reject){
-      var req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = function(){
-        var db = req.result;
-        if (!db.objectStoreNames.contains(DB_STORE)) {
-          db.createObjectStore(DB_STORE);
-        }
-      };
-      req.onsuccess = function(){ resolve(req.result); };
-      req.onerror = function(){ reject(req.error); };
-    });
-  }
-
-  async function writeSnapshot(snapshot) {
-    try {
-      var db = await openDb();
-      await new Promise(function(resolve, reject){
-        var tx = db.transaction(DB_STORE, 'readwrite');
-        tx.objectStore(DB_STORE).put(snapshot, DB_KEY);
-        tx.oncomplete = function(){ resolve(); };
-        tx.onerror = function(){ reject(tx.error); };
-      });
-      db.close();
-    } catch(e) { /* ignore */ }
-  }
-
-  function computeSnapshot() {
-    try {
-      if (typeof S === 'undefined' || !S) return null;
-
-      var activeExam = (S.settings && S.settings.activeExam) || 'CGL';
-
-      var daysLeft = null;
-      var targets = (S.settings && Array.isArray(S.settings.exams)) ? S.settings.exams : [];
-      if (typeof diffD === 'function' && typeof todayISO === 'function') {
-        var future = targets.filter(function(x){
-          return x && x.date && diffD(x.date, todayISO()) >= 0;
-        });
-        if (future.length) {
-          future.sort(function(a,b){
-            return diffD(a.date, todayISO()) - diffD(b.date, todayISO());
-          });
-          daysLeft = diffD(future[0].date, todayISO());
-        }
-      }
-
-      var today = null;
-      var syl = Array.isArray(S.syllabus) ? S.syllabus : [];
-      if (syl.length && typeof window.computeTopicPriority === 'function') {
-        var ranked = syl
-          .map(function(t){
-            return { t: t, p: window.computeTopicPriority(t, activeExam) || 0 };
-          })
-          .filter(function(x){ return x.t && x.t.topic; })
-          .sort(function(a,b){ return b.p - a.p; });
-        if (ranked.length) today = ranked[0].t;
-      }
-
-      var dueCount = 0;
-      var todayStr = (typeof todayISO === 'function')
-        ? todayISO()
-        : new Date().toISOString().slice(0,10);
-      var sessions = Array.isArray(S.sessions) ? S.sessions : [];
-      sessions.forEach(function(s){
-        if (!s) return;
-        if (s.nextReview && s.nextReview <= todayStr) dueCount++;
-      });
-
-      var streak = 0;
-      if (typeof window.streakCount === 'function') {
-        try { streak = window.streakCount() || 0; } catch(e){}
-      }
-
-      var subjectLine = '';
-      if (today) {
-        subjectLine = (today.subject || '') +
-          (today.status ? ' · ' + today.status : '');
-      }
-
-      var daysLeftBadge = '';
-      if (daysLeft != null) {
-        daysLeftBadge = daysLeft === 0 ? 'today' : daysLeft + 'd left';
-      }
-
-      return {
-        updatedAt: new Date().toISOString(),
-        activeExam: activeExam,
-        topic: today ? today.topic : 'Open Apex',
-        subjectLine: subjectLine || 'no topics yet',
-        dueCount: String(dueCount),
-        streak: String(streak),
-        daysLeft: daysLeft,
-        daysLeftBadge: daysLeftBadge
-      };
-    } catch(e) {
-      console.warn('[apex-widget] compute failed', e);
-      return null;
-    }
-  }
-
-
-  function buildTauriWidgetConfig(snap) {
-    var topic = snap.topic || 'Open Apex';
-    var subject = snap.subjectLine || '';
-    var due = snap.dueCount || '0';
-    var streak = snap.streak || '0';
-    var days = snap.daysLeftBadge || '';
-    var exam = snap.activeExam || 'APEX';
-
-    var base = [
-      { type: 'text', content: 'APEX · ' + exam, textStyle: 'caption', fontWeight: 'bold', color: '#C4B5FD' },
-      { type: 'text', content: topic, textStyle: 'title3', fontWeight: 'bold', color: 'label', lineLimit: 2 },
-      { type: 'text', content: subject, textStyle: 'footnote', color: 'secondaryLabel', lineLimit: 1 }
-    ];
-    var stats = [
-      { type: 'hstack', spacing: 10, children: [
-        { type: 'vstack', spacing: 2, children: [
-          { type: 'text', content: 'DUE', textStyle: 'caption2', color: 'secondaryLabel' },
-          { type: 'text', content: due, textStyle: 'title3', fontWeight: 'bold', color: 'label' }
-        ]},
-        { type: 'vstack', spacing: 2, children: [
-          { type: 'text', content: 'STREAK', textStyle: 'caption2', color: 'secondaryLabel' },
-          { type: 'text', content: streak, textStyle: 'title3', fontWeight: 'bold', color: 'label' }
-        ]},
-        { type: 'vstack', spacing: 2, children: [
-          { type: 'text', content: 'LEFT', textStyle: 'caption2', color: 'secondaryLabel' },
-          { type: 'text', content: days, textStyle: 'title3', fontWeight: 'bold', color: 'label' }
-        ]}
-      ]}
-    ];
-
-    function box(children) {
-      return {
-        type: 'vstack', padding: 14, spacing: 6, cornerRadius: 16,
-        background: { light: '#F5F3FF', dark: '#0B1020' },
-        children: children
-      };
-    }
-
-    return {
-      small: box(base.concat(stats)),
-      medium: box([{ type: 'hstack', spacing: 10, children: [
-        { type: 'vstack', spacing: 4, children: base },
-        { type: 'vstack', spacing: 4, children: stats }
-      ]}]),
-      large: box([{ type: 'hstack', spacing: 14, children: [
-        { type: 'vstack', spacing: 6, children: base },
-        { type: 'vstack', spacing: 6, children: stats }
-      ]}])
-    };
-  }
-
-  async function pushTauriWidget(snap) {
-    try {
-      if (!window.__TAURI__ || !window.__TAURI__.core) return;
-      var config = buildTauriWidgetConfig(snap);
-      await window.__TAURI__.core.invoke('plugin:widgets|set_widget_config', {
-        config: config,
-        group: 'group.com.apex.examos',
-        widgetId: 'default'
-      });
-    } catch(e) {
-      console.warn('[apex-widget] tauri push failed', e);
-    }
-  }
-
-  async function refresh() {
-    var snap = computeSnapshot();
-    if (!snap) return;
-    await writeSnapshot(snap);
-    if (window.__TAURI__ && window.__TAURI__.core) {
-      await pushTauriWidget(snap);
-    }
-    try {
-      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
-        navigator.serviceWorker.controller.postMessage({ type: 'apex-widget-refresh' });
-      }
-    } catch(e){}
-  }
-
-  window.apexWidgetSnapshot = {
-    refresh: refresh,
-    compute: computeSnapshot
-  };
-
-  var _t = null;
-  window.apexWidgetSnapshot.debouncedRefresh = function(){
-    if (_t) clearTimeout(_t);
-    _t = setTimeout(function(){ _t = null; refresh(); }, 3000);
-  };
-
-  setTimeout(refresh, 1500);
-  setTimeout(refresh, 5000);
-
-  document.addEventListener('visibilitychange', function(){
-    if (!document.hidden) refresh();
-  });
-
-  (function hookRerender(){
-    if (typeof window.rerender !== 'function') { setTimeout(hookRerender, 300); return; }
-    if (window._apexRerenderWidgetHooked) return;
-    window._apexRerenderWidgetHooked = true;
-    var orig = window.rerender;
-    window.rerender = function(){
-      var r = orig.apply(this, arguments);
-      window.apexWidgetSnapshot.debouncedRefresh();
-      return r;
-    };
-  })();
-})();
-

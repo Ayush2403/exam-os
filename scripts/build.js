@@ -15,6 +15,7 @@ const files = [
   'apex-mobile.js',
   'apex-sync-merge.js',
   'sync.js',
+  'apex-widget-snapshot.js',
   'exam-weightage.js',
   'exam-config.js',
   'apex-fsrs.js',
@@ -45,7 +46,6 @@ const files = [
   'apex-ultimate-fix.js',
   'apex-syllabus-sprint.js',
   'apex-quicklog-fragment-fix.js',
-  'apex-widget-snapshot.js'
 ];
 
 let code = '/* APEX BUNDLE v31 (clean build) */\n\n';

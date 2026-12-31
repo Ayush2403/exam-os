@@ -33,6 +33,7 @@
   ];
 
   function ensureExams() {
+    if (typeof S === 'undefined' || !S) return;
   if (typeof S === 'undefined' || !S) return;
     if (!S.tax) S.tax = {};
     if (!Array.isArray(S.tax.exams)) S.tax.exams = [];
@@ -47,6 +48,9 @@
   //    get it copied into examConfig for each tagged exam.
   // ============================================================
   function migrateTopics() {
+  if (typeof S === 'undefined' || !S || !Array.isArray(S.syllabus)) return 0;
+    if (typeof S === 'undefined' || !S || !Array.isArray(S.syllabus)) return 0;
+    if (typeof S === 'undefined' || !S || !Array.isArray(S.syllabus)) return 0;
     var migrated = 0;
     S.syllabus.forEach(function(t) {
       if (t.examConfig && typeof t.examConfig === "object") return;
@@ -70,6 +74,7 @@
   // 3. Ensure activeExam is set
   // ============================================================
   function ensureActiveExam() {
+    if (typeof S === 'undefined' || !S || !S.settings) return;
     if (!S.settings) S.settings = {};
     var current = S.settings.activeExam;
 
@@ -95,10 +100,12 @@
   }
 
   function getActiveExam() {
-    return (S.settings && S.settings.activeExam) || "CGL";
+    if (typeof S === 'undefined' || !S || !S.settings) return "CGL";
+    return S.settings.activeExam || "CGL";
   }
 
   function setActiveExam(exam) {
+    if (typeof S === 'undefined' || !S) return;
     if (typeof window.setActiveExam === 'function' && window.setActiveExam !== setActiveExam) {
       return window.setActiveExam(exam);
     }
@@ -429,6 +436,7 @@
   // 11. Main refresh loop
   // ============================================================
   function refresh() {
+    if (typeof S === 'undefined' || !S || !S.settings) return;
     hideLegacy();
     updateExamBar();
     syncToolbarExamSelect();
@@ -444,12 +452,19 @@
   // ============================================================
   // 12. Run everything on load
   // ============================================================
-  ensureExams();
-  var migratedCount = migrateTopics();
-  ensureActiveExam();
-  if (migratedCount > 0) {
-    try { store.set(KEY, JSON.stringify(S)); } catch(e) {}
-  }
+  var migratedCount = 0;
+  (function initExamConfig(){
+    if (typeof S === 'undefined' || !S || !S.settings) {
+      setTimeout(initExamConfig, 150);
+      return;
+    }
+    ensureExams();
+    migratedCount = migrateTopics();
+    ensureActiveExam();
+    if (migratedCount > 0) {
+      try { store.set(KEY, JSON.stringify(S)); } catch(e) {}
+    }
+  })();
 
   // Watch view + modal
   var view = document.getElementById("view");
@@ -480,7 +495,7 @@
   'use strict';
 
   var POPULATE_VERSION = 1;
-  if (S.settings && S.settings._examConfigVersion >= POPULATE_VERSION) return;
+  if (typeof S !== 'undefined' && S && S.settings && S.settings._examConfigVersion >= POPULATE_VERSION) return;
 
   // Which exams test which subjects
   var SUBJECT_EXAM_MAP = {
@@ -521,6 +536,8 @@
   }
 
   function populate() {
+    if (typeof S === 'undefined' || !S || !S.settings || !Array.isArray(S.syllabus)) { setTimeout(populate, 200); return; }
+    if (typeof S === 'undefined' || !S || !S.settings || !Array.isArray(S.syllabus)) { setTimeout(populate, 200); return; }
     var getW = window.getTopicWeightage;
     if (typeof getW !== "function") {
       console.log("[apex-populate] weightage fn not loaded yet, retrying in 500ms");
@@ -610,7 +627,7 @@
 (function(){
   'use strict';
   var FORCE_VERSION = 2;
-  if (S.settings && S.settings._examConfigForceVersion >= FORCE_VERSION) return;
+  if (typeof S !== 'undefined' && S && S.settings && S.settings._examConfigForceVersion >= FORCE_VERSION) return;
 
   var SUBJECT_EXAM_MAP = {
     "maths": ["CGL","CHSL","IB ACIO","RBI GRADE B","RBI GRADE A","RBI ASSISTANT","NABARD GRADE A","SBI PO","SBI CLERK","IBPS PO","IBPS CLERK","RRB PO","RRB CLERK"],
@@ -648,6 +665,8 @@
   }
 
   function forcePopulate() {
+    if (typeof S === 'undefined' || !S || !S.settings || !Array.isArray(S.syllabus)) { setTimeout(forcePopulate, 200); return; }
+    if (typeof S === 'undefined' || !S || !S.settings || !Array.isArray(S.syllabus)) { setTimeout(forcePopulate, 200); return; }
     var getW = window.getTopicWeightage;
     if (typeof getW !== "function") {
       setTimeout(forcePopulate, 400);
@@ -726,10 +745,11 @@
 (function(){
   'use strict';
   var FINAL_VERSION = 3;
-  if (S.settings && S.settings._examConfigFinalVersion >= FINAL_VERSION) return;
+  if (typeof S !== 'undefined' && S && S.settings && S.settings._examConfigFinalVersion >= FINAL_VERSION) return;
 
   // ---- 1. Persist + clear legacy fields ----
   function cleanLegacy() {
+    if (typeof S === 'undefined' || !S || !S.settings || !Array.isArray(S.syllabus)) return;
     var cleared = 0;
     S.syllabus.forEach(function(t) {
       if (t.priority !== undefined && t.priority !== "") {
@@ -762,6 +782,7 @@
 
   // ---- 3. Set default activeExam if unset ----
   function ensureActive() {
+    if (typeof S === 'undefined' || !S || !S.settings) return;
     var cur = S.settings.activeExam;
     if (cur && String(cur).toLowerCase() !== "all" && String(cur).toLowerCase() !== "all exams") return;
     var targets = Array.isArray(S.settings.exams) ? S.settings.exams : [];
@@ -779,9 +800,15 @@
     try { store.set(KEY, JSON.stringify(S)); } catch(e) {}
   }
 
-  cleanLegacy();
-  injectStyle();
-  ensureActive();
+  (function runFinalInit(){
+    if (typeof S === 'undefined' || !S || !S.settings || !Array.isArray(S.syllabus)) {
+      setTimeout(runFinalInit, 200);
+      return;
+    }
+    cleanLegacy();
+    injectStyle();
+    ensureActive();
+  })();
 
   setTimeout(function() {
     if (typeof window.apexConfigRefresh === "function") window.apexConfigRefresh();
